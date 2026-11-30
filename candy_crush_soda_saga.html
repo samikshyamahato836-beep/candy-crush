@@ -1,0 +1,2174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Candy Crush Soda Saga — Fizzy Cascade</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Fredoka', sans-serif;
+      background: radial-gradient(circle at 50% 25%, #1d63d8 0%, #0e3896 55%, #071e5c 100%);
+      overflow: hidden;
+      height: 100dvh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Ambient floating background bubbles */
+    .bg-fizz {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .glossy-panel {
+      background: linear-gradient(180deg, rgba(25, 76, 178, 0.92) 0%, rgba(13, 44, 118, 0.96) 100%);
+      border: 2.5px solid #4ca3ff;
+      box-shadow:
+        0 8px 24px rgba(0, 10, 45, 0.55),
+        inset 0 2px 4px rgba(255, 255, 255, 0.35);
+    }
+
+    .btn-candy {
+      background: linear-gradient(180deg, #ff5ea8 0%, #d91b74 100%);
+      border: 2px solid #ffb3d6;
+      box-shadow:
+        0 4px 0 #8f0c49,
+        0 6px 14px rgba(0, 0, 0, 0.4),
+        inset 0 2px 3px rgba(255, 255, 255, 0.6);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .btn-candy:hover {
+      filter: brightness(1.08);
+    }
+    .btn-candy:active {
+      transform: translateY(3px);
+      box-shadow:
+        0 1px 0 #8f0c49,
+        0 2px 6px rgba(0, 0, 0, 0.4),
+        inset 0 2px 3px rgba(255, 255, 255, 0.6);
+    }
+
+    .btn-blue {
+      background: linear-gradient(180deg, #38b6ff 0%, #0d6efd 100%);
+      border: 2px solid #9ee0ff;
+      box-shadow:
+        0 4px 0 #073b94,
+        0 6px 14px rgba(0, 0, 0, 0.4),
+        inset 0 2px 3px rgba(255, 255, 255, 0.6);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .btn-blue:hover {
+      filter: brightness(1.08);
+    }
+    .btn-blue:active {
+      transform: translateY(3px);
+      box-shadow:
+        0 1px 0 #073b94,
+        0 2px 6px rgba(0, 0, 0, 0.4),
+        inset 0 2px 3px rgba(255, 255, 255, 0.6);
+    }
+
+    .text-stroke {
+      text-shadow:
+        0 2px 0 rgba(10, 22, 68, 0.9),
+        0 -1px 0 rgba(10, 22, 68, 0.7),
+        1px 0 0 rgba(10, 22, 68, 0.7),
+        -1px 0 0 rgba(10, 22, 68, 0.7);
+    }
+
+    #canvas-wrapper {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      max-width: 620px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 10px;
+      z-index: 1;
+      min-height: 0;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 18px;
+      cursor: pointer;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.65); opacity: 0; }
+      75% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .modal-pop {
+      animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top HUD -->
+  <header class="w-full max-w-2xl px-3 pt-2.5 pb-1 z-10 flex items-center justify-between gap-2">
+    <!-- Level & Soda Target -->
+    <div class="glossy-panel rounded-2xl px-3 py-1.5 flex items-center gap-2.5 flex-1 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-b from-fuchsia-400 to-purple-700 border-2 border-pink-200 flex items-center justify-center shrink-0 shadow-inner">
+        <span class="text-white font-bold text-base text-stroke" id="levelBadge">1</span>
+      </div>
+      <div class="flex flex-col flex-1 min-w-0">
+        <div class="flex items-center justify-between text-xs text-sky-100 font-semibold">
+          <span>SODA LEVEL</span>
+          <span id="sodaPctText" class="text-pink-200 font-bold">65%</span>
+        </div>
+        <div class="w-full h-3 bg-blue-950/90 rounded-full p-0.5 border border-sky-400/50 overflow-hidden mt-0.5">
+          <div id="sodaBarFill" class="h-full rounded-full bg-gradient-to-r from-fuchsia-500 via-purple-400 to-pink-300 transition-all duration-300" style="width: 65%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Moves Counter -->
+    <div class="glossy-panel rounded-2xl px-3.5 py-1.5 flex flex-col items-center justify-center shrink-0">
+      <span class="text-[10px] tracking-wider uppercase text-sky-200 font-bold leading-none">MOVES</span>
+      <span id="movesText" class="text-2xl font-bold text-white text-stroke leading-tight">25</span>
+    </div>
+
+    <!-- Score -->
+    <div class="glossy-panel rounded-2xl px-3.5 py-1.5 flex flex-col items-center justify-center shrink-0">
+      <span class="text-[10px] tracking-wider uppercase text-amber-200 font-bold leading-none">SCORE</span>
+      <span id="scoreText" class="text-xl font-bold text-amber-300 text-stroke leading-tight">0</span>
+    </div>
+  </header>
+
+  <!-- Main Game Canvas Area -->
+  <main id="canvas-wrapper">
+    <canvas id="gameCanvas"></canvas>
+  </main>
+
+  <!-- Bottom Control Bar -->
+  <footer class="w-full max-w-2xl px-3 pb-3 pt-1 z-10 flex items-center justify-center gap-2.5">
+    <button id="btnHint" class="btn-blue rounded-full px-4 py-2 text-white font-bold text-sm flex items-center gap-1.5 text-stroke">
+      <svg class="w-4 h-4 fill-amber-300" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2zm-2 18a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-1h-4v1z"/></svg>
+      <span>Hint</span>
+    </button>
+
+    <button id="btnShuffle" class="btn-blue rounded-full px-4 py-2 text-white font-bold text-sm flex items-center gap-1.5 text-stroke">
+      <svg class="w-4 h-4 fill-white" viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+      <span>Shuffle</span>
+    </button>
+
+    <button id="btnMute" class="btn-blue rounded-full p-2.5 text-white font-bold text-sm flex items-center justify-center" aria-label="Toggle Sound">
+      <svg id="iconSoundOn" class="w-4 h-4 fill-white" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+      <svg id="iconSoundOff" class="w-4 h-4 fill-white hidden" viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+    </button>
+
+    <button id="btnRestart" class="btn-candy rounded-full px-4 py-2 text-white font-bold text-sm flex items-center gap-1.5 text-stroke">
+      <svg class="w-4 h-4 fill-white" viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+      <span>Restart</span>
+    </button>
+  </footer>
+
+  <!-- End of Game / Level Complete Modal -->
+  <div id="gameModal" class="fixed inset-0 bg-blue-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="glossy-panel modal-pop rounded-3xl p-6 max-w-sm w-full text-center flex flex-col items-center gap-4">
+      <div id="modalBadge" class="px-5 py-1.5 rounded-full bg-gradient-to-r from-pink-500 to-purple-600 border-2 border-pink-200 text-white font-bold text-sm uppercase tracking-wider shadow-md">
+        SODALICIOUS!
+      </div>
+      <h2 id="modalTitle" class="text-3xl font-bold text-white text-stroke">Level Complete!</h2>
+      <p id="modalDesc" class="text-sky-100 text-sm leading-relaxed">
+        You filled the entire board with fizzy purple soda!
+      </p>
+      <div class="w-full bg-blue-950/80 rounded-2xl p-3 border border-sky-400/40 flex justify-around">
+        <div>
+          <div class="text-[11px] text-sky-300 uppercase font-bold">Final Score</div>
+          <div id="modalScore" class="text-2xl font-bold text-amber-300 text-stroke">0</div>
+        </div>
+        <div class="w-px bg-sky-400/30"></div>
+        <div>
+          <div class="text-[11px] text-sky-300 uppercase font-bold">Bonus Moves</div>
+          <div id="modalBonus" class="text-2xl font-bold text-pink-300 text-stroke">+0</div>
+        </div>
+      </div>
+      <button id="modalActionBtn" class="btn-candy w-full py-3 rounded-2xl text-white font-bold text-lg text-stroke mt-1">
+        Next Level
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * CANDY CRUSH SODA SAGA — FIZZY CASCADE
+     * Complete single-file HTML5 Canvas match-3 game with:
+     * - Exact 10x9 shaped silhouette & two vertical interior cutouts matching the reference image
+     * - Rising purple fizzy soda with dynamic wave surface, fizzing pink/purple bubbles, and Soda Bottle candies
+     * - 6 glossy candy shapes (Red Bean, Blue Ball, Cyan Cushion, Yellow Drop, Orange Oval, Green Pillow)
+     * - Special candies: Striped (H/V laser), Wrapped (double 3x3 blast), Swedish Fish (swims to chomp targets), Color Bomb, Soda Bottle
+     * - Web Audio API procedural sound synthesizer (pops, fizzes, combo chimes, fanfare)
+     */
+
+    // =========================================================================
+    // 1. AUDIO ENGINE (Web Audio API - No external assets needed)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playTone(freq, type = 'sine', duration = 0.14, gainVal = 0.16, slideTo = null) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      playSelect() {
+        this.playTone(520, 'sine', 0.08, 0.12, 680);
+      }
+
+      playSwap() {
+        this.playTone(340, 'triangle', 0.12, 0.14, 490);
+      }
+
+      playInvalid() {
+        this.playTone(220, 'sawtooth', 0.14, 0.1, 150);
+      }
+
+      playMatch(combo = 1) {
+        const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5];
+        const base = scale[Math.min(combo - 1, scale.length - 1)];
+        this.playTone(base, 'sine', 0.18, 0.16, base * 1.25);
+        setTimeout(() => this.playTone(base * 1.5, 'triangle', 0.15, 0.1), 45);
+      }
+
+      playBottlePop() {
+        // Cork pop + fizzy hiss
+        this.playTone(320, 'sine', 0.16, 0.24, 960);
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const bufferSize = this.ctx.sampleRate * 0.35;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.12));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 3200;
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0.22;
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start();
+      }
+
+      playSpecialBlast() {
+        this.playTone(180, 'sawtooth', 0.32, 0.22, 60);
+        this.playTone(760, 'sine', 0.28, 0.18, 1480);
+      }
+
+      playFishSwim() {
+        this.playTone(440, 'sine', 0.12, 0.14, 660);
+        setTimeout(() => this.playTone(580, 'sine', 0.14, 0.14, 880), 90);
+      }
+
+      playWin() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        notes.forEach((n, idx) => {
+          setTimeout(() => this.playTone(n, 'triangle', 0.25, 0.18), idx * 95);
+        });
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // =========================================================================
+    // 2. BOARD MASK & CONSTANTS (Exact Silhouette from Image)
+    // =========================================================================
+    const ROWS = 10;
+    const COLS = 9;
+
+    // 1 = playable cell, 0 = cutout/empty outside board
+    // Matches screenshot:
+    // Row 0: cols 1..7 (7 wide)
+    // Row 1-2: cols 0..8 (9 wide)
+    // Row 3: cols 1..7 (7 wide)
+    // Row 4: cols 0..8 (9 wide)
+    // Row 5-6: cols 0..8 EXCEPT col 2 & col 6 (two vertical 2-row holes)
+    // Row 7-8: cols 0..8 (9 wide)
+    // Row 9: cols 1..7 (7 wide)
+    const BOARD_MASK = [
+      [0, 1, 1, 1, 1, 1, 1, 1, 0], // Row 0
+      [1, 1, 1, 1, 1, 1, 1, 1, 1], // Row 1
+      [1, 1, 1, 1, 1, 1, 1, 1, 1], // Row 2
+      [0, 1, 1, 1, 1, 1, 1, 1, 0], // Row 3
+      [1, 1, 1, 1, 1, 1, 1, 1, 1], // Row 4
+      [1, 1, 0, 1, 1, 1, 0, 1, 1], // Row 5 (two holes at c=2, c=6)
+      [1, 1, 0, 1, 1, 1, 0, 1, 1], // Row 6 (two holes at c=2, c=6)
+      [1, 1, 1, 1, 1, 1, 1, 1, 1], // Row 7
+      [1, 1, 1, 1, 1, 1, 1, 1, 1], // Row 8
+      [0, 1, 1, 1, 1, 1, 1, 1, 0], // Row 9
+    ];
+
+    const CANDY_COLORS = [
+      { id: 0, name: 'red',    main: '#e81818', light: '#ff7a7a', dark: '#8c0404', rim: '#ff4242' },
+      { id: 1, name: 'blue',   main: '#0d74eb', light: '#7ac4ff', dark: '#04368a', rim: '#3da2ff' },
+      { id: 2, name: 'cyan',   main: '#12c2f2', light: '#a6f2ff', dark: '#056896', rim: '#5ce1ff' },
+      { id: 3, name: 'yellow', main: '#f7c607', light: '#fff48f', dark: '#9e6b00', rim: '#ffe033' },
+      { id: 4, name: 'orange', main: '#f57c05', light: '#ffc875', dark: '#943b00', rim: '#ffa033' },
+      { id: 5, name: 'green',  main: '#169c1c', light: '#80f585', dark: '#064f0a', rim: '#38cf3e' },
+    ];
+
+    // Special types:
+    // 'normal', 'striped_h', 'striped_v', 'wrapped', 'fish', 'bottle', 'color_bomb'
+    const SPECIAL = {
+      NORMAL: 'normal',
+      STRIPED_H: 'striped_h',
+      STRIPED_V: 'striped_v',
+      WRAPPED: 'wrapped',
+      FISH: 'fish',
+      BOTTLE: 'bottle',
+      COLOR_BOMB: 'color_bomb',
+    };
+
+    const COMBO_WORDS = [
+      { min: 2, text: 'Sweet!', color: '#ff85d0' },
+      { min: 3, text: 'Tasty!', color: '#70e4ff' },
+      { min: 4, text: 'Delicious!', color: '#ffe45e' },
+      { min: 5, text: 'Divine!', color: '#b8ff70' },
+      { min: 6, text: 'SODALICIOUS!', color: '#ff73fa' },
+    ];
+
+    // =========================================================================
+    // 3. GAME STATE & RENDERING METRICS
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const wrapper = document.getElementById('canvas-wrapper');
+
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let cellSize = 54;
+    let boardOffsetX = 0;
+    let boardOffsetY = 0;
+
+    const state = {
+      level: 1,
+      score: 0,
+      moves: 25,
+      maxMoves: 25,
+      // Soda level measured in row units from bottom: 0 = bottom (row 10), 10 = completely full (above row 0)
+      sodaRows: 6.6,
+      targetSodaRows: 6.6,
+      goalSodaRows: 10.0,
+      grid: [], // 10x9 of candy objects or null
+      busy: false,
+      gameOver: false,
+      selected: null, // {r, c}
+      dragStart: null, // {x, y, r, c}
+      hintPair: null,
+      idleTimer: 0,
+      comboCount: 0,
+      shakeTime: 0,
+      shakeIntensity: 0,
+      time: 0,
+      particles: [],
+      bubbles: [],
+      beams: [],
+      swimmingFish: [],
+      floatingTexts: [],
+    };
+
+    // =========================================================================
+    // 4. RESPONSIVE CANVAS SIZING
+    // =========================================================================
+    function resizeCanvas() {
+      const rect = wrapper.getBoundingClientRect();
+      const pad = 16;
+      const availW = Math.max(260, rect.width - pad);
+      const availH = Math.max(300, rect.height - pad);
+
+      // Fit 9 columns by 10 rows cleanly
+      cellSize = Math.floor(Math.min(availW / COLS, availH / ROWS));
+      const totalW = cellSize * COLS + 20;
+      const totalH = cellSize * ROWS + 20;
+
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = totalW * dpr;
+      canvas.height = totalH * dpr;
+      canvas.style.width = `${totalW}px`;
+      canvas.style.height = `${totalH}px`;
+
+      boardOffsetX = 10;
+      boardOffsetY = 10;
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // =========================================================================
+    // 5. BOARD INITIALIZATION & LEVEL SETUP
+    // =========================================================================
+    function createCandy(colorId, special = SPECIAL.NORMAL, r = 0, c = 0, spawnYOffset = 0) {
+      return {
+        color: colorId, // 0..5 (or -1 for color bomb)
+        special,
+        r,
+        c,
+        // Visual interpolated coordinates in grid units
+        x: c,
+        y: r + spawnYOffset,
+        scale: 1,
+        alpha: 1,
+        pulse: Math.random() * Math.PI * 2,
+        wobble: 0,
+      };
+    }
+
+    function isPlayable(r, c) {
+      return r >= 0 && r < ROWS && c >= 0 && c < COLS && BOARD_MASK[r][c] === 1;
+    }
+
+    function initLevel(levelNum = 1) {
+      state.level = levelNum;
+      state.score = levelNum === 1 ? 0 : state.score;
+      state.maxMoves = Math.max(20, 27 - levelNum);
+      state.moves = state.maxMoves;
+      // Start around row 3-4 boundary just like the screenshot!
+      state.sodaRows = Math.max(3.5, 6.6 - (levelNum - 1) * 0.6);
+      state.targetSodaRows = state.sodaRows;
+      state.busy = false;
+      state.gameOver = false;
+      state.selected = null;
+      state.hintPair = null;
+      state.idleTimer = 0;
+      state.comboCount = 0;
+      state.particles = [];
+      state.beams = [];
+      state.swimmingFish = [];
+      state.floatingTexts = [];
+
+      // Build grid without initial 3-in-a-row matches
+      state.grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (!isPlayable(r, c)) continue;
+          let color;
+          let attempts = 0;
+          do {
+            color = Math.floor(Math.random() * CANDY_COLORS.length);
+            attempts++;
+          } while (attempts < 30 && causesImmediateMatch(r, c, color));
+
+          state.grid[r][c] = createCandy(color, SPECIAL.NORMAL, r, c, 0);
+        }
+      }
+
+      // Seed initial special candies & soda bottles to mirror the vibrant board in the screenshot
+      const initialSpecials = [
+        { r: 0, c: 4, special: SPECIAL.STRIPED_V, color: 0 },
+        { r: 1, c: 7, special: SPECIAL.BOTTLE, color: 5 },
+        { r: 2, c: 0, special: SPECIAL.BOTTLE, color: 1 },
+        { r: 2, c: 6, special: SPECIAL.STRIPED_V, color: 4 },
+        { r: 4, c: 3, special: SPECIAL.BOTTLE, color: 4 },
+        { r: 4, c: 4, special: SPECIAL.STRIPED_H, color: 2 },
+        { r: 4, c: 8, special: SPECIAL.STRIPED_V, color: 0 },
+        { r: 5, c: 1, special: SPECIAL.STRIPED_V, color: 3 },
+        { r: 6, c: 0, special: SPECIAL.FISH, color: 0 },
+        { r: 6, c: 4, special: SPECIAL.FISH, color: 3 },
+        { r: 7, c: 8, special: SPECIAL.FISH, color: 1 },
+        { r: 8, c: 0, special: SPECIAL.BOTTLE, color: 3 },
+        { r: 9, c: 3, special: SPECIAL.STRIPED_V, color: 1 },
+        { r: 9, c: 5, special: SPECIAL.STRIPED_V, color: 0 },
+      ];
+
+      initialSpecials.forEach(item => {
+        if (isPlayable(item.r, item.c)) {
+          state.grid[item.r][item.c] = createCandy(item.color, item.special, item.r, item.c, 0);
+        }
+      });
+
+      // Ensure at least one valid move exists
+      if (!findValidMove()) {
+        shuffleBoard(true);
+      }
+
+      // Populate ambient soda bubbles
+      state.bubbles = [];
+      for (let i = 0; i < 65; i++) {
+        spawnSodaBubble(true);
+      }
+
+      updateHUD();
+      document.getElementById('gameModal').classList.add('hidden');
+      document.getElementById('gameModal').classList.remove('flex');
+    }
+
+    function causesImmediateMatch(r, c, color) {
+      // Check horizontal left 2
+      if (
+        c >= 2 &&
+        isPlayable(r, c - 1) && isPlayable(r, c - 2) &&
+        state.grid[r][c - 1]?.color === color &&
+        state.grid[r][c - 2]?.color === color
+      ) return true;
+
+      // Check vertical up 2
+      if (
+        r >= 2 &&
+        isPlayable(r - 1, c) && isPlayable(r - 2, c) &&
+        state.grid[r - 1][c]?.color === color &&
+        state.grid[r - 2][c]?.color === color
+      ) return true;
+
+      return false;
+    }
+
+    // =========================================================================
+    // 6. MATCH FINDING & SPECIAL CANDY LOGIC
+    // =========================================================================
+    function findMatches() {
+      const horizGroups = [];
+      const vertGroups = [];
+      const squareGroups = [];
+
+      // 1. Horizontal runs of 3+
+      for (let r = 0; r < ROWS; r++) {
+        let c = 0;
+        while (c < COLS) {
+          const start = state.grid[r][c];
+          if (!start || start.color < 0) {
+            c++;
+            continue;
+          }
+          let end = c + 1;
+          while (
+            end < COLS &&
+            state.grid[r][end] &&
+            state.grid[r][end].color === start.color
+          ) {
+            end++;
+          }
+          if (end - c >= 3) {
+            const cells = [];
+            for (let k = c; k < end; k++) cells.push({ r, c: k });
+            horizGroups.push({ color: start.color, cells });
+          }
+          c = end;
+        }
+      }
+
+      // 2. Vertical runs of 3+
+      for (let c = 0; c < COLS; c++) {
+        let r = 0;
+        while (r < ROWS) {
+          const start = state.grid[r][c];
+          if (!start || start.color < 0) {
+            r++;
+            continue;
+          }
+          let end = r + 1;
+          while (
+            end < ROWS &&
+            state.grid[end][c] &&
+            state.grid[end][c].color === start.color
+          ) {
+            end++;
+          }
+          if (end - r >= 3) {
+            const cells = [];
+            for (let k = r; k < end; k++) cells.push({ r: k, c });
+            vertGroups.push({ color: start.color, cells });
+          }
+          r = end;
+        }
+      }
+
+      // 3. 2x2 Squares (Forms a Swedish Fish!)
+      for (let r = 0; r < ROWS - 1; r++) {
+        for (let c = 0; c < COLS - 1; c++) {
+          const a = state.grid[r][c];
+          const b = state.grid[r][c + 1];
+          const d = state.grid[r + 1][c];
+          const e = state.grid[r + 1][c + 1];
+          if (
+            a && b && d && e &&
+            a.color >= 0 &&
+            a.color === b.color &&
+            a.color === d.color &&
+            a.color === e.color
+          ) {
+            squareGroups.push({
+              color: a.color,
+              cells: [
+                { r, c },
+                { r, c: c + 1 },
+                { r: r + 1, c },
+                { r: r + 1, c: c + 1 },
+              ],
+            });
+          }
+        }
+      }
+
+      return { horizGroups, vertGroups, squareGroups };
+    }
+
+    function hasAnyMatch() {
+      const { horizGroups, vertGroups, squareGroups } = findMatches();
+      return horizGroups.length > 0 || vertGroups.length > 0 || squareGroups.length > 0;
+    }
+
+    // Find a valid move for Hint / Deadlock check
+    function findValidMove() {
+      const dirs = [
+        { dr: 0, dc: 1 },
+        { dr: 1, dc: 0 },
+      ];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (!isPlayable(r, c) || !state.grid[r][c]) continue;
+          for (const { dr, dc } of dirs) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (!isPlayable(nr, nc) || !state.grid[nr][nc]) continue;
+
+            // Color bomb or double special swap is always valid
+            if (
+              state.grid[r][c].special === SPECIAL.COLOR_BOMB ||
+              state.grid[nr][nc].special === SPECIAL.COLOR_BOMB ||
+              (state.grid[r][c].special !== SPECIAL.NORMAL &&
+               state.grid[r][c].special !== SPECIAL.BOTTLE &&
+               state.grid[nr][nc].special !== SPECIAL.NORMAL &&
+               state.grid[nr][nc].special !== SPECIAL.BOTTLE)
+            ) {
+              return [{ r, c }, { r: nr, c: nc }];
+            }
+
+            // Test swap
+            swapCellsData(r, c, nr, nc);
+            const matched = hasAnyMatch();
+            swapCellsData(r, c, nr, nc);
+            if (matched) {
+              return [{ r, c }, { r: nr, c: nc }];
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    function swapCellsData(r1, c1, r2, c2) {
+      const temp = state.grid[r1][c1];
+      state.grid[r1][c1] = state.grid[r2][c2];
+      state.grid[r2][c2] = temp;
+      if (state.grid[r1][c1]) {
+        state.grid[r1][c1].r = r1;
+        state.grid[r1][c1].c = c1;
+      }
+      if (state.grid[r2][c2]) {
+        state.grid[r2][c2].r = r2;
+        state.grid[r2][c2].c = c2;
+      }
+    }
+
+    // =========================================================================
+    // 7. SWAP & CASCADE RESOLUTION PIPELINE
+    // =========================================================================
+    let lastSwappedCells = [];
+
+    async function attemptSwap(r1, c1, r2, c2) {
+      if (state.busy || state.gameOver) return;
+      if (!isPlayable(r1, c1) || !isPlayable(r2, c2)) return;
+      if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
+
+      const candyA = state.grid[r1][c1];
+      const candyB = state.grid[r2][c2];
+      if (!candyA || !candyB) return;
+
+      state.busy = true;
+      state.selected = null;
+      state.hintPair = null;
+      state.idleTimer = 0;
+      sound.playSwap();
+
+      swapCellsData(r1, c1, r2, c2);
+      await wait(190);
+
+      // Check special-on-special or Color Bomb swaps
+      const isColorBombSwap =
+        candyA.special === SPECIAL.COLOR_BOMB || candyB.special === SPECIAL.COLOR_BOMB;
+      const isSpecialCombo =
+        isSpecialTriggerable(candyA) && isSpecialTriggerable(candyB);
+
+      if (isColorBombSwap || isSpecialCombo || hasAnyMatch()) {
+        state.moves = Math.max(0, state.moves - 1);
+        state.comboCount = 0;
+        lastSwappedCells = [{ r: r1, c: c1 }, { r: r2, c: c2 }];
+        updateHUD();
+
+        if (isColorBombSwap) {
+          await handleColorBombSwap(r1, c1, r2, c2);
+          await applyGravityAndRefill();
+        } else if (isSpecialCombo) {
+          await handleSpecialCombo(r1, c1, r2, c2);
+          await applyGravityAndRefill();
+        }
+
+        await resolveAllCascades();
+        checkEndConditions();
+      } else {
+        // Invalid move -> swap back
+        sound.playInvalid();
+        swapCellsData(r1, c1, r2, c2);
+        await wait(180);
+      }
+
+      state.busy = false;
+    }
+
+    function isSpecialTriggerable(candy) {
+      return (
+        candy &&
+        [SPECIAL.STRIPED_H, SPECIAL.STRIPED_V, SPECIAL.WRAPPED, SPECIAL.FISH].includes(
+          candy.special
+        )
+      );
+    }
+
+    async function handleColorBombSwap(r1, c1, r2, c2) {
+      const a = state.grid[r1][c1];
+      const b = state.grid[r2][c2];
+      const bombPos = a.special === SPECIAL.COLOR_BOMB ? { r: r1, c: c1 } : { r: r2, c: c2 };
+      const other = a.special === SPECIAL.COLOR_BOMB ? b : a;
+
+      sound.playSpecialBlast();
+      triggerShake(8, 0.35);
+
+      const toClear = new Set([`${bombPos.r},${bombPos.c}`]);
+      if (other.special === SPECIAL.COLOR_BOMB) {
+        // Double color bomb clears entire board!
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (state.grid[r][c]) toClear.add(`${r},${c}`);
+          }
+        }
+      } else {
+        const targetColor = other.color;
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const cell = state.grid[r][c];
+            if (cell && cell.color === targetColor) {
+              if (other.special !== SPECIAL.NORMAL && other.special !== SPECIAL.BOTTLE) {
+                cell.special = other.special;
+              }
+              addLaserBeam(bombPos.c, bombPos.r, c, r, '#ff85f5');
+              toClear.add(`${r},${c}`);
+            }
+          }
+        }
+      }
+
+      await wait(240);
+      await clearCellsWithChainReaction(toClear);
+    }
+
+    async function handleSpecialCombo(r1, c1, r2, c2) {
+      const a = state.grid[r1][c1];
+      const b = state.grid[r2][c2];
+      sound.playSpecialBlast();
+      triggerShake(7, 0.3);
+
+      const toClear = new Set([`${r1},${c1}`, `${r2},${c2}`]);
+
+      // Striped + Striped -> Cross blast
+      if (
+        (a.special === SPECIAL.STRIPED_H || a.special === SPECIAL.STRIPED_V) &&
+        (b.special === SPECIAL.STRIPED_H || b.special === SPECIAL.STRIPED_V)
+      ) {
+        addLaserBeam(0, r2, COLS - 1, r2, '#ffffff');
+        addLaserBeam(c2, 0, c2, ROWS - 1, '#ffffff');
+        for (let c = 0; c < COLS; c++) if (state.grid[r2][c]) toClear.add(`${r2},${c}`);
+        for (let r = 0; r < ROWS; r++) if (state.grid[r][c2]) toClear.add(`${r},${c2}`);
+      }
+      // Wrapped + Striped -> Giant 3-row & 3-col mega cross!
+      else if (
+        (a.special === SPECIAL.WRAPPED || b.special === SPECIAL.WRAPPED) &&
+        (a.special === SPECIAL.STRIPED_H || a.special === SPECIAL.STRIPED_V ||
+         b.special === SPECIAL.STRIPED_H || b.special === SPECIAL.STRIPED_V)
+      ) {
+        for (let dr = -1; dr <= 1; dr++) {
+          if (r2 + dr >= 0 && r2 + dr < ROWS) {
+            addLaserBeam(0, r2 + dr, COLS - 1, r2 + dr, '#ffe066');
+            for (let c = 0; c < COLS; c++) if (state.grid[r2 + dr][c]) toClear.add(`${r2 + dr},${c}`);
+          }
+        }
+        for (let dc = -1; dc <= 1; dc++) {
+          if (c2 + dc >= 0 && c2 + dc < COLS) {
+            addLaserBeam(c2 + dc, 0, c2 + dc, ROWS - 1, '#ffe066');
+            for (let r = 0; r < ROWS; r++) if (state.grid[r][c2 + dc]) toClear.add(`${r},${c2 + dc}`);
+          }
+        }
+      }
+      // Wrapped + Wrapped -> 5x5 explosion
+      else if (a.special === SPECIAL.WRAPPED && b.special === SPECIAL.WRAPPED) {
+        for (let dr = -2; dr <= 2; dr++) {
+          for (let dc = -2; dc <= 2; dc++) {
+            const nr = r2 + dr;
+            const nc = c2 + dc;
+            if (isPlayable(nr, nc) && state.grid[nr][nc]) toClear.add(`${nr},${nc}`);
+          }
+        }
+      }
+      // Fish + Special -> Launch 3 Swedish Fish!
+      else if (a.special === SPECIAL.FISH || b.special === SPECIAL.FISH) {
+        for (let i = 0; i < 3; i++) {
+          launchSwedishFish(c2, r2, a.color >= 0 ? a.color : b.color);
+        }
+      }
+
+      await clearCellsWithChainReaction(toClear);
+    }
+
+    async function resolveAllCascades() {
+      while (true) {
+        const { horizGroups, vertGroups, squareGroups } = findMatches();
+        if (
+          horizGroups.length === 0 &&
+          vertGroups.length === 0 &&
+          squareGroups.length === 0
+        ) {
+          break;
+        }
+
+        state.comboCount++;
+        sound.playMatch(state.comboCount);
+
+        const toClear = new Set();
+        const spawns = []; // {r, c, color, special}
+        const claimed = new Set();
+
+        // Check intersections (L or T shapes -> Wrapped Candy)
+        for (const h of horizGroups) {
+          for (const v of vertGroups) {
+            if (h.color !== v.color) continue;
+            const inter = h.cells.find(hc => v.cells.some(vc => vc.r === hc.r && vc.c === hc.c));
+            if (inter) {
+              const all = [...h.cells, ...v.cells];
+              all.forEach(pt => {
+                toClear.add(`${pt.r},${pt.c}`);
+                claimed.add(`${pt.r},${pt.c}`);
+              });
+              spawns.push({ r: inter.r, c: inter.c, color: h.color, special: SPECIAL.WRAPPED });
+            }
+          }
+        }
+
+        // Process horizontal groups
+        for (const h of horizGroups) {
+          h.cells.forEach(pt => toClear.add(`${pt.r},${pt.c}`));
+          const alreadyClaimed = h.cells.some(pt => claimed.has(`${pt.r},${pt.c}`));
+          if (!alreadyClaimed && h.cells.length >= 4) {
+            const pivot = pickPivotCell(h.cells);
+            spawns.push({
+              r: pivot.r,
+              c: pivot.c,
+              color: h.color,
+              special: h.cells.length >= 5 ? SPECIAL.COLOR_BOMB : SPECIAL.STRIPED_V,
+            });
+            h.cells.forEach(pt => claimed.add(`${pt.r},${pt.c}`));
+          }
+        }
+
+        // Process vertical groups
+        for (const v of vertGroups) {
+          v.cells.forEach(pt => toClear.add(`${pt.r},${pt.c}`));
+          const alreadyClaimed = v.cells.some(pt => claimed.has(`${pt.r},${pt.c}`));
+          if (!alreadyClaimed && v.cells.length >= 4) {
+            const pivot = pickPivotCell(v.cells);
+            spawns.push({
+              r: pivot.r,
+              c: pivot.c,
+              color: v.color,
+              special: v.cells.length >= 5 ? SPECIAL.COLOR_BOMB : SPECIAL.STRIPED_H,
+            });
+            v.cells.forEach(pt => claimed.add(`${pt.r},${pt.c}`));
+          }
+        }
+
+        // Process 2x2 square groups -> Swedish Fish!
+        for (const sq of squareGroups) {
+          sq.cells.forEach(pt => toClear.add(`${pt.r},${pt.c}`));
+          const alreadyClaimed = sq.cells.some(pt => claimed.has(`${pt.r},${pt.c}`));
+          if (!alreadyClaimed) {
+            const pivot = pickPivotCell(sq.cells);
+            spawns.push({
+              r: pivot.r,
+              c: pivot.c,
+              color: sq.color,
+              special: SPECIAL.FISH,
+            });
+            sq.cells.forEach(pt => claimed.add(`${pt.r},${pt.c}`));
+          }
+        }
+
+        // Show cascade compliment banner
+        if (state.comboCount >= 2) {
+          const wordObj =
+            [...COMBO_WORDS].reverse().find(w => state.comboCount >= w.min) || COMBO_WORDS[0];
+          spawnFloatingText(COLS / 2, ROWS / 2 - 0.5, wordObj.text, wordObj.color, 1.35);
+        }
+
+        await clearCellsWithChainReaction(toClear, spawns);
+        lastSwappedCells = [];
+        await applyGravityAndRefill();
+        await wait(140);
+      }
+
+      // Check deadlock after cascades settle
+      if (!state.gameOver && !findValidMove()) {
+        spawnFloatingText(COLS / 2, ROWS / 2, 'Shuffling!', '#70e4ff', 1.2);
+        await wait(450);
+        shuffleBoard(false);
+      }
+    }
+
+    function pickPivotCell(cells) {
+      for (const sw of lastSwappedCells) {
+        const match = cells.find(pt => pt.r === sw.r && pt.c === sw.c);
+        if (match) return match;
+      }
+      return cells[Math.floor(cells.length / 2)];
+    }
+
+    async function clearCellsWithChainReaction(initialSet, spawns = []) {
+      const queue = Array.from(initialSet);
+      const cleared = new Set();
+
+      while (queue.length > 0) {
+        const key = queue.shift();
+        if (cleared.has(key)) continue;
+        cleared.add(key);
+
+        const [r, c] = key.split(',').map(Number);
+        const candy = state.grid[r]?.[c];
+        if (!candy) continue;
+
+        // Trigger special candy effects when popped!
+        if (candy.special === SPECIAL.STRIPED_H) {
+          sound.playSpecialBlast();
+          addLaserBeam(0, r, COLS - 1, r, '#ffffff');
+          for (let cc = 0; cc < COLS; cc++) {
+            if (state.grid[r][cc]) queue.push(`${r},${cc}`);
+          }
+        } else if (candy.special === SPECIAL.STRIPED_V) {
+          sound.playSpecialBlast();
+          addLaserBeam(c, 0, c, ROWS - 1, '#ffffff');
+          for (let rr = 0; rr < ROWS; rr++) {
+            if (state.grid[rr][c]) queue.push(`${rr},${c}`);
+          }
+        } else if (candy.special === SPECIAL.WRAPPED) {
+          sound.playSpecialBlast();
+          triggerShake(6, 0.25);
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              const nr = r + dr;
+              const nc = c + dc;
+              if (isPlayable(nr, nc) && state.grid[nr][nc]) {
+                queue.push(`${nr},${nc}`);
+              }
+            }
+          }
+        } else if (candy.special === SPECIAL.FISH) {
+          launchSwedishFish(c, r, candy.color);
+        } else if (candy.special === SPECIAL.BOTTLE) {
+          popSodaBottle(c, r, candy.color);
+        } else if (candy.special === SPECIAL.COLOR_BOMB) {
+          const randColor = Math.floor(Math.random() * CANDY_COLORS.length);
+          for (let rr = 0; rr < ROWS; rr++) {
+            for (let cc = 0; cc < COLS; cc++) {
+              if (state.grid[rr][cc]?.color === randColor) {
+                addLaserBeam(c, r, cc, rr, '#ff85f5');
+                queue.push(`${rr},${cc}`);
+              }
+            }
+          }
+        }
+
+        // Visual burst & score
+        const colInfo = CANDY_COLORS[candy.color] || { main: '#ffffff', light: '#ff99ff' };
+        spawnBurstParticles(c + 0.5, r + 0.5, colInfo.main, colInfo.light, 10);
+        state.score += 60 * Math.max(1, state.comboCount);
+        state.grid[r][c] = null;
+      }
+
+      // Place newly created special candies
+      for (const sp of spawns) {
+        if (isPlayable(sp.r, sp.c)) {
+          const bombColor = sp.special === SPECIAL.COLOR_BOMB ? -1 : sp.color;
+          state.grid[sp.r][sp.c] = createCandy(bombColor, sp.special, sp.r, sp.c, 0);
+          state.grid[sp.r][sp.c].scale = 0.3;
+        }
+      }
+
+      updateHUD();
+      await wait(130);
+    }
+
+    function popSodaBottle(c, r, colorId) {
+      sound.playBottlePop();
+      triggerShake(5, 0.22);
+
+      // Raise the purple soda level!
+      const boost = 1.15;
+      state.targetSodaRows = Math.min(state.goalSodaRows, state.targetSodaRows + boost);
+      state.score += 250;
+
+      // Big fizzy pink/purple bubble eruption
+      spawnBurstParticles(c + 0.5, r + 0.5, '#f25cff', '#ffc2ff', 24, true);
+      spawnFloatingText(c + 0.5, r + 0.2, '+SODA!', '#ff85f5', 1.15);
+
+      for (let i = 0; i < 18; i++) {
+        state.bubbles.push({
+          x: c + 0.5 + (Math.random() - 0.5) * 1.4,
+          y: r + 0.5 + (Math.random() - 0.5) * 0.8,
+          r: 3 + Math.random() * 6,
+          vy: -(2.2 + Math.random() * 3.2),
+          vx: (Math.random() - 0.5) * 1.6,
+          alpha: 0.95,
+          pink: true,
+        });
+      }
+    }
+
+    function launchSwedishFish(startC, startR, colorId) {
+      sound.playFishSwim();
+      // Prioritize a Soda Bottle, then a special candy, then any random candy
+      let targets = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = state.grid[r][c];
+          if (!cell || (r === startR && c === startC)) continue;
+          if (cell.special === SPECIAL.BOTTLE) targets.push({ r, c, prio: 3 });
+          else if (cell.special !== SPECIAL.NORMAL) targets.push({ r, c, prio: 2 });
+          else targets.push({ r, c, prio: 1 });
+        }
+      }
+      if (targets.length === 0) return;
+
+      targets.sort((a, b) => b.prio - a.prio);
+      const topPrio = targets[0].prio;
+      const best = targets.filter(t => t.prio === topPrio);
+      const chosen = best[Math.floor(Math.random() * best.length)];
+
+      state.swimmingFish.push({
+        x: startC + 0.5,
+        y: startR + 0.5,
+        startX: startC + 0.5,
+        startY: startR + 0.5,
+        targetR: chosen.r,
+        targetC: chosen.c,
+        color: colorId >= 0 ? colorId : 0,
+        t: 0,
+        wiggle: 0,
+      });
+    }
+
+    // =========================================================================
+    // 8. GRAVITY & REFILL (Respects Board Silhouette & Cutouts)
+    // =========================================================================
+    async function applyGravityAndRefill() {
+      let moved = false;
+
+      // Count active soda bottles on board so player always has bottles to pop!
+      let bottleCount = 0;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (state.grid[r][c]?.special === SPECIAL.BOTTLE) bottleCount++;
+        }
+      }
+
+      for (let c = 0; c < COLS; c++) {
+        // Collect playable rows in this column from bottom to top
+        const playableRows = [];
+        for (let r = ROWS - 1; r >= 0; r--) {
+          if (isPlayable(r, c)) playableRows.push(r);
+        }
+
+        // Pull existing candies down into lower playable slots
+        let writeIdx = 0;
+        for (let readIdx = 0; readIdx < playableRows.length; readIdx++) {
+          const r = playableRows[readIdx];
+          const candy = state.grid[r][c];
+          if (candy) {
+            const destR = playableRows[writeIdx];
+            if (destR !== r) {
+              state.grid[destR][c] = candy;
+              state.grid[r][c] = null;
+              candy.r = destR;
+              candy.c = c;
+              moved = true;
+            }
+            writeIdx++;
+          }
+        }
+
+        // Fill remaining top playable slots in this column with new candies
+        let spawnOffset = -1;
+        while (writeIdx < playableRows.length) {
+          const destR = playableRows[writeIdx];
+          const color = Math.floor(Math.random() * CANDY_COLORS.length);
+
+          // Spawn a Soda Bottle if board has fewer than 4 bottles and soda isn't full yet
+          let special = SPECIAL.NORMAL;
+          if (
+            state.targetSodaRows < state.goalSodaRows &&
+            bottleCount < 4 &&
+            Math.random() < 0.14
+          ) {
+            special = SPECIAL.BOTTLE;
+            bottleCount++;
+          }
+
+          const newCandy = createCandy(color, special, destR, c, spawnOffset - destR);
+          state.grid[destR][c] = newCandy;
+          spawnOffset -= 1.1;
+          writeIdx++;
+          moved = true;
+        }
+      }
+
+      if (moved) {
+        await wait(240);
+      }
+    }
+
+    function shuffleBoard(silent = false) {
+      const candies = [];
+      const positions = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (isPlayable(r, c) && state.grid[r][c]) {
+            candies.push(state.grid[r][c]);
+            positions.push({ r, c });
+          }
+        }
+      }
+
+      for (let attempt = 0; attempt < 25; attempt++) {
+        // Fisher-Yates shuffle
+        for (let i = candies.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [candies[i], candies[j]] = [candies[j], candies[i]];
+        }
+        positions.forEach((pos, idx) => {
+          const candy = candies[idx];
+          candy.r = pos.r;
+          candy.c = pos.c;
+          state.grid[pos.r][pos.c] = candy;
+        });
+
+        if (!hasAnyMatch() && findValidMove()) break;
+      }
+
+      if (!silent) {
+        sound.playSwap();
+      }
+    }
+
+    function checkEndConditions() {
+      if (state.gameOver) return;
+
+      if (state.targetSodaRows >= state.goalSodaRows - 0.02) {
+        state.gameOver = true;
+        state.targetSodaRows = state.goalSodaRows;
+        updateHUD();
+        sound.playWin();
+
+        const bonus = state.moves * 150;
+        state.score += bonus;
+        updateHUD();
+
+        setTimeout(() => {
+          showModal(
+            'SODALICIOUS!',
+            `Level ${state.level} Complete!`,
+            'The fizzy purple soda reached the very top of the board!',
+            state.score,
+            `+${bonus}`,
+            'Next Level',
+            () => initLevel(state.level + 1)
+          );
+        }, 650);
+      } else if (state.moves <= 0) {
+        state.gameOver = true;
+        setTimeout(() => {
+          showModal(
+            'OUT OF MOVES',
+            'So Close!',
+            'Pop more Soda Bottles to raise the purple soda all the way to the top!',
+            state.score,
+            `${Math.round((state.targetSodaRows / state.goalSodaRows) * 100)}% Soda`,
+            'Try Again',
+            () => initLevel(state.level)
+          );
+        }, 500);
+      }
+    }
+
+    function showModal(badge, title, desc, score, bonus, btnText, onAction) {
+      document.getElementById('modalBadge').textContent = badge;
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalDesc').textContent = desc;
+      document.getElementById('modalScore').textContent = score.toLocaleString();
+      document.getElementById('modalBonus').textContent = bonus;
+      const btn = document.getElementById('modalActionBtn');
+      btn.textContent = btnText;
+      btn.onclick = onAction;
+
+      const modal = document.getElementById('gameModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function updateHUD() {
+      document.getElementById('levelBadge').textContent = state.level;
+      document.getElementById('movesText').textContent = state.moves;
+      document.getElementById('scoreText').textContent = state.score.toLocaleString();
+
+      const pct = Math.min(100, Math.round((state.targetSodaRows / state.goalSodaRows) * 100));
+      document.getElementById('sodaPctText').textContent = `${pct}%`;
+      document.getElementById('sodaBarFill').style.width = `${pct}%`;
+    }
+
+    // =========================================================================
+    // 9. PARTICLE, BEAM & BUBBLE EFFECTS
+    // =========================================================================
+    function spawnSodaBubble(randomY = false) {
+      const sodaTopRow = ROWS - state.sodaRows;
+      const minY = Math.max(0.2, sodaTopRow);
+      if (minY >= ROWS) return;
+      state.bubbles.push({
+        x: 0.4 + Math.random() * (COLS - 0.8),
+        y: randomY ? minY + Math.random() * (ROWS - minY) : ROWS - 0.2,
+        r: 2 + Math.random() * 4.5,
+        vy: -(0.45 + Math.random() * 0.9),
+        vx: (Math.random() - 0.5) * 0.25,
+        alpha: 0.35 + Math.random() * 0.5,
+        pink: Math.random() < 0.55,
+      });
+    }
+
+    function spawnBurstParticles(gx, gy, colorMain, colorLight, count = 12, isFizz = false) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+        const speed = (isFizz ? 1.5 : 1.2) + Math.random() * 3.4;
+        state.particles.push({
+          x: gx,
+          y: gy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - (isFizz ? 1.2 : 0.4),
+          r: (isFizz ? 3 : 2.5) + Math.random() * 4,
+          color: i % 2 === 0 ? colorMain : colorLight,
+          life: 1.0,
+          decay: 1.6 + Math.random() * 1.1,
+          isBubble: isFizz,
+        });
+      }
+    }
+
+    function addLaserBeam(c1, r1, c2, r2, color) {
+      state.beams.push({
+        x1: c1 + 0.5,
+        y1: r1 + 0.5,
+        x2: c2 + 0.5,
+        y2: r2 + 0.5,
+        color,
+        life: 1.0,
+      });
+    }
+
+    function spawnFloatingText(gx, gy, text, color = '#ffffff', scale = 1) {
+      state.floatingTexts.push({
+        x: gx,
+        y: gy,
+        text,
+        color,
+        scale,
+        life: 1.0,
+      });
+    }
+
+    function triggerShake(intensity = 6, duration = 0.25) {
+      state.shakeIntensity = intensity;
+      state.shakeTime = duration;
+    }
+
+    function wait(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // =========================================================================
+    // 10. HIGH-GLOSS CANVAS RENDERING (Matching Image Aesthetics)
+    // =========================================================================
+    function buildBoardSilhouettePath(expand = 0) {
+      // Build union path of all playable cells with rounded outer corners
+      const path = new Path2D();
+      const r = 12 + expand * 0.5;
+
+      for (let row = 0; row < ROWS; row++) {
+        for (let col = 0; col < COLS; col++) {
+          if (!isPlayable(row, col)) continue;
+          const x = boardOffsetX + col * cellSize - expand;
+          const y = boardOffsetY + row * cellSize - expand;
+          const w = cellSize + expand * 2;
+          const h = cellSize + expand * 2;
+          path.roundRect(x, y, w, h, r);
+        }
+      }
+      return path;
+    }
+
+    function render(dt) {
+      state.time += dt;
+      state.idleTimer += dt;
+
+      // Smoothly interpolate soda level
+      state.sodaRows += (state.targetSodaRows - state.sodaRows) * Math.min(1, dt * 5.5);
+
+      // Show idle hint after 4.5 seconds
+      if (!state.busy && !state.gameOver && state.idleTimer > 4.5 && !state.hintPair) {
+        state.hintPair = findValidMove();
+      }
+
+      // Update screen shake
+      let shakeX = 0;
+      let shakeY = 0;
+      if (state.shakeTime > 0) {
+        state.shakeTime -= dt;
+        shakeX = (Math.random() - 0.5) * state.shakeIntensity * 2;
+        shakeY = (Math.random() - 0.5) * state.shakeIntensity * 2;
+      }
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const cw = canvas.width / dpr;
+      const ch = canvas.height / dpr;
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.translate(shakeX, shakeY);
+
+      // 1. Draw outer cyan/blue board frame glow & border (matches image)
+      const outerPath = buildBoardSilhouettePath(5);
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 10, 45, 0.55)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 5;
+      ctx.fillStyle = '#1b7be0';
+      ctx.fill(outerPath);
+      ctx.restore();
+
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#47b8ff';
+      ctx.stroke(outerPath);
+
+      // 2. Clip inside playable board silhouette
+      const innerPath = buildBoardSilhouettePath(0);
+      ctx.save();
+      ctx.clip(innerPath);
+
+      // Translucent slate-blue checkerboard interior
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (!isPlayable(r, c)) continue;
+          const x = boardOffsetX + c * cellSize;
+          const y = boardOffsetY + r * cellSize;
+          const isEven = (r + c) % 2 === 0;
+          ctx.fillStyle = isEven ? 'rgba(19, 57, 130, 0.78)' : 'rgba(29, 75, 160, 0.78)';
+          ctx.fillRect(x, y, cellSize, cellSize);
+        }
+      }
+
+      // 3. Draw Rising Purple Fizzy Soda Layer
+      const sodaTopY = boardOffsetY + (ROWS - state.sodaRows) * cellSize;
+      const boardBottomY = boardOffsetY + ROWS * cellSize;
+
+      if (sodaTopY < boardBottomY) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(boardOffsetX - 10, boardBottomY + 10);
+        ctx.lineTo(boardOffsetX - 10, sodaTopY);
+
+        // Animated sinusoidal soda wave crest
+        const steps = 48;
+        const totalW = COLS * cellSize + 20;
+        for (let i = 0; i <= steps; i++) {
+          const px = boardOffsetX - 10 + (totalW * i) / steps;
+          const wave =
+            Math.sin(i * 0.38 + state.time * 4.2) * 3.2 +
+            Math.cos(i * 0.22 - state.time * 2.8) * 2.0;
+          ctx.lineTo(px, sodaTopY + wave);
+        }
+        ctx.lineTo(boardOffsetX + COLS * cellSize + 10, boardBottomY + 10);
+        ctx.closePath();
+
+        const sodaGrad = ctx.createLinearGradient(0, sodaTopY - 8, 0, boardBottomY);
+        sodaGrad.addColorStop(0, 'rgba(194, 62, 232, 0.84)');
+        sodaGrad.addColorStop(0.25, 'rgba(147, 36, 199, 0.88)');
+        sodaGrad.addColorStop(1, 'rgba(98, 18, 158, 0.92)');
+        ctx.fillStyle = sodaGrad;
+        ctx.fill();
+
+        // Bright pink/lavender foam highlight along the wave crest
+        ctx.strokeStyle = 'rgba(255, 166, 255, 0.85)';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. Update & Render Rising Soda Bubbles
+      if (state.bubbles.length < 55 && state.sodaRows > 0.3) {
+        spawnSodaBubble(false);
+      }
+
+      for (let i = state.bubbles.length - 1; i >= 0; i--) {
+        const b = state.bubbles[i];
+        b.y += b.vy * dt;
+        b.x += Math.sin(state.time * 3 + i) * 0.25 * dt + b.vx * dt;
+
+        const py = boardOffsetY + b.y * cellSize;
+        const px = boardOffsetX + b.x * cellSize;
+
+        // Pop bubble slightly above the soda line
+        if (py < sodaTopY - 12 || b.y < 0) {
+          state.bubbles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px, py, b.r, 0, Math.PI * 2);
+        const bGrad = ctx.createRadialGradient(
+          px - b.r * 0.35,
+          py - b.r * 0.35,
+          b.r * 0.1,
+          px,
+          py,
+          b.r
+        );
+        bGrad.addColorStop(0, 'rgba(255, 240, 255, 0.95)');
+        bGrad.addColorStop(0.55, b.pink ? 'rgba(247, 104, 242, 0.85)' : 'rgba(212, 130, 255, 0.75)');
+        bGrad.addColorStop(1, 'rgba(155, 38, 196, 0.4)');
+        ctx.fillStyle = bGrad;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 5. Render Grid Candies
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const candy = state.grid[r][c];
+          if (!candy) continue;
+
+          // Smooth spring interpolation for x, y, scale
+          candy.x += (candy.c - candy.x) * Math.min(1, dt * 18);
+          candy.y += (candy.r - candy.y) * Math.min(1, dt * 16);
+          candy.scale += (1 - candy.scale) * Math.min(1, dt * 14);
+          candy.pulse += dt * 3.5;
+
+          const isSelected = state.selected && state.selected.r === r && state.selected.c === c;
+          const isHinted =
+            state.hintPair &&
+            state.hintPair.some(pt => pt.r === r && pt.c === c);
+
+          const cx = boardOffsetX + (candy.x + 0.5) * cellSize;
+          const cy = boardOffsetY + (candy.y + 0.5) * cellSize;
+
+          // Subtle buoyant bobbing if submerged in purple soda!
+          const isSubmerged = candy.y + 0.5 > ROWS - state.sodaRows;
+          const bobY = isSubmerged ? Math.sin(candy.pulse + c * 0.7) * 1.4 : 0;
+
+          if (isSelected || isHinted) {
+            ctx.save();
+            const glowR = cellSize * 0.47;
+            ctx.beginPath();
+            ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+            ctx.fillStyle = isSelected
+              ? 'rgba(255, 255, 255, 0.35)'
+              : `rgba(255, 240, 120, ${0.22 + Math.sin(state.time * 7) * 0.14})`;
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = isSelected ? '#ffffff' : '#ffe45e';
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          const animScale =
+            candy.scale *
+            (isSelected ? 1.12 + Math.sin(state.time * 8) * 0.04 : 1) *
+            (isHinted ? 1.06 + Math.sin(state.time * 7) * 0.05 : 1);
+
+          drawCandy(ctx, cx, cy + bobY, cellSize * 0.41 * animScale, candy);
+        }
+      }
+
+      // 6. Render Swimming Swedish Fish
+      for (let i = state.swimmingFish.length - 1; i >= 0; i--) {
+        const fish = state.swimmingFish[i];
+        fish.t += dt * 1.65;
+        fish.wiggle += dt * 22;
+
+        // Curved arc swim path
+        const t = Math.min(1, fish.t);
+        const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const arcOffset = Math.sin(t * Math.PI) * 1.4;
+        fish.x = fish.startX + (fish.targetC + 0.5 - fish.startX) * ease + arcOffset * 0.4;
+        fish.y = fish.startY + (fish.targetR + 0.5 - fish.startY) * ease - arcOffset;
+
+        const fx = boardOffsetX + fish.x * cellSize;
+        const fy = boardOffsetY + fish.y * cellSize;
+
+        // Leave fizzy trail
+        if (Math.random() < 0.6) {
+          spawnBurstParticles(fish.x, fish.y, '#ffffff', '#ff99ff', 1, true);
+        }
+
+        drawSwedishFish(
+          ctx,
+          fx,
+          fy,
+          cellSize * 0.44,
+          CANDY_COLORS[fish.color] || CANDY_COLORS[0],
+          Math.sin(fish.wiggle) * 0.25
+        );
+
+        if (fish.t >= 1) {
+          state.swimmingFish.splice(i, 1);
+          if (state.grid[fish.targetR]?.[fish.targetC]) {
+            clearCellsWithChainReaction(new Set([`${fish.targetR},${fish.targetC}`]));
+          }
+        }
+      }
+
+      // 7. Render Laser Beams
+      for (let i = state.beams.length - 1; i >= 0; i--) {
+        const bm = state.beams[i];
+        bm.life -= dt * 3.4;
+        if (bm.life <= 0) {
+          state.beams.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = bm.life;
+        ctx.strokeStyle = bm.color;
+        ctx.lineWidth = cellSize * 0.36 * bm.life;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = bm.color;
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.moveTo(boardOffsetX + bm.x1 * cellSize, boardOffsetY + bm.y1 * cellSize);
+        ctx.lineTo(boardOffsetX + bm.x2 * cellSize, boardOffsetY + bm.y2 * cellSize);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 8. Render Burst Particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (!p.isBubble) p.vy += 6.5 * dt;
+        p.life -= p.decay * dt;
+        if (p.life <= 0) {
+          state.particles.splice(i, 1);
+          continue;
+        }
+
+        const px = boardOffsetX + p.x * cellSize;
+        const py = boardOffsetY + p.y * cellSize;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.beginPath();
+        ctx.arc(px, py, p.r * p.life, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore(); // End board clip
+
+      // 9. Crisp inner cell cutout outlines around the 2 interior holes
+      drawCutoutBorders();
+
+      // 10. Render Floating Combo / Score Texts
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y -= 0.85 * dt;
+        ft.life -= 0.95 * dt;
+        if (ft.life <= 0) {
+          state.floatingTexts.splice(i, 1);
+          continue;
+        }
+        const tx = boardOffsetX + ft.x * cellSize;
+        const ty = boardOffsetY + ft.y * cellSize;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+        ctx.font = `700 ${Math.round(cellSize * 0.48 * ft.scale)}px Fredoka, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#120838';
+        ctx.strokeText(ft.text, tx, ty);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, tx, ty);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawCutoutBorders() {
+      // Draw crisp royal-blue rounded borders inside the two vertical cutouts (cols 2 & 6, rows 5..6)
+      [2, 6].forEach(col => {
+        const x = boardOffsetX + col * cellSize + 2;
+        const y = boardOffsetY + 5 * cellSize + 2;
+        const w = cellSize - 4;
+        const h = cellSize * 2 - 4;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 8);
+        ctx.fillStyle = '#1158c7';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#3da8ff';
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    // =========================================================================
+    // 11. GLOSSY CANDY VECTOR DRAWING FUNCTIONS
+    // =========================================================================
+    function drawCandy(ctx, cx, cy, rad, candy) {
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Soft drop shadow
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.36)';
+      ctx.shadowBlur = 5;
+      ctx.shadowOffsetY = 3;
+
+      if (candy.special === SPECIAL.COLOR_BOMB) {
+        drawColorBomb(ctx, rad);
+        ctx.restore();
+        return;
+      }
+
+      const col = CANDY_COLORS[candy.color] || CANDY_COLORS[0];
+
+      // Wrapped Candy glowing outer wrapper aura
+      if (candy.special === SPECIAL.WRAPPED) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(-rad * 1.05, -rad * 1.05, rad * 2.1, rad * 2.1, rad * 0.45);
+        ctx.fillStyle = col.light + '66';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffffcc';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Special shapes: Soda Bottle or Swedish Fish
+      if (candy.special === SPECIAL.BOTTLE) {
+        drawSodaBottle(ctx, rad, col);
+        ctx.restore();
+        return;
+      }
+
+      if (candy.special === SPECIAL.FISH) {
+        drawSwedishFish(ctx, 0, 0, rad * 1.08, col, 0);
+        ctx.restore();
+        return;
+      }
+
+      // Standard 6 candy silhouettes matching the exact shapes in your image:
+      // 0: Red Jelly Bean
+      // 1: Blue Sphere with equatorial ring
+      // 2: Cyan Cushion Diamond with inner square facet
+      // 3: Yellow Teardrop / Lemon drop
+      // 4: Orange Lozenge Oval with inner ring
+      // 5: Green Square Pillow
+      const isStripedH = candy.special === SPECIAL.STRIPED_H;
+      const isStripedV = candy.special === SPECIAL.STRIPED_V;
+
+      switch (candy.color) {
+        case 0:
+          drawRedJellyBean(ctx, rad, col, isStripedH, isStripedV);
+          break;
+        case 1:
+          drawBlueSphere(ctx, rad, col, isStripedH, isStripedV);
+          break;
+        case 2:
+          drawCyanDiamond(ctx, rad, col, isStripedH, isStripedV);
+          break;
+        case 3:
+          drawYellowTeardrop(ctx, rad, col, isStripedH, isStripedV);
+          break;
+        case 4:
+          drawOrangeOval(ctx, rad, col, isStripedH, isStripedV);
+          break;
+        case 5:
+        default:
+          drawGreenPillow(ctx, rad, col, isStripedH, isStripedV);
+          break;
+      }
+
+      ctx.restore();
+    }
+
+    function applyStripesOverlay(ctx, rad, isH, isV) {
+      if (!isH && !isV) return;
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      if (isV) {
+        [-0.55, -0.18, 0.18, 0.55].forEach(pos => {
+          ctx.fillRect(pos * rad - rad * 0.08, -rad * 1.3, rad * 0.16, rad * 2.6);
+        });
+      }
+      if (isH) {
+        [-0.55, -0.18, 0.18, 0.55].forEach(pos => {
+          ctx.fillRect(-rad * 1.3, pos * rad - rad * 0.08, rad * 2.6, rad * 0.16);
+        });
+      }
+      ctx.restore();
+    }
+
+    // 0: Red Jelly Bean (tilted kidney bean)
+    function drawRedJellyBean(ctx, rad, col, isH, isV) {
+      ctx.save();
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath();
+      ctx.moveTo(-rad * 0.88, -rad * 0.1);
+      ctx.bezierCurveTo(-rad * 0.92, -rad * 0.62, rad * 0.92, -rad * 0.62, rad * 0.88, -rad * 0.1);
+      ctx.bezierCurveTo(rad * 0.85, rad * 0.52, rad * 0.35, rad * 0.42, 0, rad * 0.3);
+      ctx.bezierCurveTo(-rad * 0.35, rad * 0.42, -rad * 0.85, rad * 0.52, -rad * 0.88, -rad * 0.1);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(0, -rad * 0.6, 0, rad * 0.5);
+      grad.addColorStop(0, col.light);
+      grad.addColorStop(0.35, col.main);
+      grad.addColorStop(1, col.dark);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      applyStripesOverlay(ctx, rad, isH, isV);
+
+      // Gloss highlight
+      ctx.shadowColor = 'transparent';
+      ctx.beginPath();
+      ctx.ellipse(0, -rad * 0.25, rad * 0.52, rad * 0.13, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 1: Blue Lollipop Sphere with horizontal ring
+    function drawBlueSphere(ctx, rad, col, isH, isV) {
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 0.95, 0, Math.PI * 2);
+      const grad = ctx.createRadialGradient(-rad * 0.3, -rad * 0.35, rad * 0.1, 0, 0, rad);
+      grad.addColorStop(0, col.light);
+      grad.addColorStop(0.45, col.main);
+      grad.addColorStop(1, col.dark);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      applyStripesOverlay(ctx, rad, isH, isV);
+
+      // Equatorial ring ridge
+      ctx.shadowColor = 'transparent';
+      ctx.beginPath();
+      ctx.roundRect(-rad * 0.98, -rad * 0.12, rad * 1.96, rad * 0.24, rad * 0.12);
+      ctx.fillStyle = 'rgba(130, 210, 255, 0.45)';
+      ctx.fill();
+
+      // Specular highlight
+      ctx.beginPath();
+      ctx.ellipse(-rad * 0.28, -rad * 0.42, rad * 0.3, rad * 0.16, -0.4, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.fill();
+    }
+
+    // 2: Cyan Cushion Diamond with inner square facet
+    function drawCyanDiamond(ctx, rad, col, isH, isV) {
+      ctx.save();
+      ctx.rotate(Math.PI / 4);
+      const s = rad * 1.38;
+      ctx.beginPath();
+      ctx.roundRect(-s / 2, -s / 2, s, s, rad * 0.34);
+      const grad = ctx.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2);
+      grad.addColorStop(0, col.light);
+      grad.addColorStop(0.5, col.main);
+      grad.addColorStop(1, col.dark);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      applyStripesOverlay(ctx, rad, isH, isV);
+
+      // Inner facet
+      ctx.shadowColor = 'transparent';
+      const inner = s * 0.48;
+      ctx.beginPath();
+      ctx.roundRect(-inner / 2, -inner / 2, inner, inner, rad * 0.14);
+      ctx.fillStyle = 'rgba(205, 250, 255, 0.45)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 3: Yellow Teardrop / Lemon Drop
+    function drawYellowTeardrop(ctx, rad, col, isH, isV) {
+      ctx.beginPath();
+      ctx.moveTo(0, -rad * 0.98);
+      ctx.bezierCurveTo(rad * 0.72, -rad * 0.35, rad * 0.92, rad * 0.25, rad * 0.75, rad * 0.65);
+      ctx.bezierCurveTo(rad * 0.55, rad * 1.0, -rad * 0.55, rad * 1.0, -rad * 0.75, rad * 0.65);
+      ctx.bezierCurveTo(-rad * 0.92, rad * 0.25, -rad * 0.72, -rad * 0.35, 0, -rad * 0.98);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(-rad * 0.5, -rad, rad * 0.5, rad);
+      grad.addColorStop(0, col.light);
+      grad.addColorStop(0.5, col.main);
+      grad.addColorStop(1, col.dark);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      applyStripesOverlay(ctx, rad, isH, isV);
+
+      // Inner teardrop highlight
+      ctx.shadowColor = 'transparent';
+      ctx.beginPath();
+      ctx.ellipse(-rad * 0.18, rad * 0.1, rad * 0.18, rad * 0.42, 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+      ctx.fill();
+    }
+
+    // 4: Orange Vertical Lozenge Oval with inner ring
+    function drawOrangeOval(ctx, rad, col, isH, isV) {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rad * 0.74, rad * 0.98, 0, 0, Math.PI * 2);
+      const grad = ctx.createLinearGradient(-rad * 0.7, -rad, rad * 0.7, rad);
+      grad.addColorStop(0, col.light);
+      grad.addColorStop(0.45, col.main);
+      grad.addColorStop(1, col.dark);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      applyStripesOverlay(ctx, rad, isH, isV);
+
+      // Inner recessed oval
+      ctx.shadowColor = 'transparent';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rad * 0.42, rad * 0.62, 0, 0, Math.PI * 2);
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(255, 230, 175, 0.7)';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(-rad * 0.28, -rad * 0.42, rad * 0.14, rad * 0.28, 0.2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fill();
+    }
+
+    // 5: Green Square Pillow Cushion
+    function drawGreenPillow(ctx, rad, col, isH, isV) {
+      const s = rad * 1.76;
+      ctx.beginPath();
+      ctx.roundRect(-s / 2, -s / 2, s, s, rad * 0.42);
+      const grad = ctx.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2);
+      grad.addColorStop(0, col.light);
+      grad.addColorStop(0.45, col.main);
+      grad.addColorStop(1, col.dark);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      applyStripesOverlay(ctx, rad, isH, isV);
+
+      ctx.shadowColor = 'transparent';
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.34, -s * 0.36, s * 0.68, s * 0.22, rad * 0.12);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.fill();
+    }
+
+    // Soda Bottle Candy (matches the bottle silhouettes in the image)
+    function drawSodaBottle(ctx, rad, col) {
+      ctx.save();
+      // Subtle fizzy aura
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 0.98, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 170, 255, 0.22)';
+      ctx.fill();
+
+      // Bottle body + neck
+      ctx.beginPath();
+      ctx.roundRect(-rad * 0.54, -rad * 0.32, rad * 1.08, rad * 1.24, rad * 0.26);
+      ctx.roundRect(-rad * 0.26, -rad * 0.85, rad * 0.52, rad * 0.62, rad * 0.14);
+
+      const grad = ctx.createLinearGradient(-rad * 0.5, -rad, rad * 0.5, rad);
+      grad.addColorStop(0, col.light);
+      grad.addColorStop(0.45, col.main);
+      grad.addColorStop(1, col.dark);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Bottle cap
+      ctx.shadowColor = 'transparent';
+      ctx.beginPath();
+      ctx.roundRect(-rad * 0.31, -rad * 0.96, rad * 0.62, rad * 0.2, rad * 0.08);
+      ctx.fillStyle = col.light;
+      ctx.fill();
+
+      // Horizontal ribs & glossy highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.beginPath();
+      ctx.roundRect(-rad * 0.34, -rad * 0.15, rad * 0.16, rad * 0.85, rad * 0.08);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-rad * 0.46, rad * 0.12);
+      ctx.lineTo(rad * 0.46, rad * 0.12);
+      ctx.moveTo(-rad * 0.46, rad * 0.45);
+      ctx.lineTo(rad * 0.46, rad * 0.45);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Swedish Fish Candy (matches the red, yellow, and blue gummy fish in the image)
+    function drawSwedishFish(ctx, cx, cy, rad, col, angle = 0) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.55 + angle);
+
+      // Fish body + tail
+      ctx.beginPath();
+      ctx.moveTo(rad * 0.95, 0); // Nose
+      ctx.quadraticCurveTo(rad * 0.35, -rad * 0.62, -rad * 0.45, -rad * 0.25);
+      ctx.lineTo(-rad * 0.95, -rad * 0.55); // Top tail fin
+      ctx.lineTo(-rad * 0.72, 0);
+      ctx.lineTo(-rad * 0.95, rad * 0.55); // Bottom tail fin
+      ctx.lineTo(-rad * 0.45, rad * 0.25);
+      ctx.quadraticCurveTo(rad * 0.35, rad * 0.62, rad * 0.95, 0);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(0, -rad * 0.6, 0, rad * 0.6);
+      grad.addColorStop(0, col.light);
+      grad.addColorStop(0.5, col.main);
+      grad.addColorStop(1, col.dark);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Gill & scales detail
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(rad * 0.32, 0, rad * 0.24, Math.PI * 0.65, Math.PI * 1.35);
+      ctx.stroke();
+
+      // Eye
+      ctx.beginPath();
+      ctx.arc(rad * 0.55, -rad * 0.1, rad * 0.08, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Color Bomb (Chocolate sphere with colorful candy sprinkles)
+    function drawColorBomb(ctx, rad) {
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 0.96, 0, Math.PI * 2);
+      const grad = ctx.createRadialGradient(-rad * 0.3, -rad * 0.3, rad * 0.1, 0, 0, rad);
+      grad.addColorStop(0, '#6e3b23');
+      grad.addColorStop(0.55, '#3b1b0d');
+      grad.addColorStop(1, '#1c0a03');
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.shadowColor = 'transparent';
+      const sprinkles = [
+        { x: -0.4, y: -0.35, c: '#ff4242' },
+        { x: 0.25, y: -0.48, c: '#42c8ff' },
+        { x: 0.48, y: 0.05, c: '#ffe033' },
+        { x: -0.1, y: 0.05, c: '#54f55c' },
+        { x: -0.45, y: 0.32, c: '#ff70e5' },
+        { x: 0.2, y: 0.45, c: '#ffa033' },
+        { x: 0.02, y: -0.22, c: '#ffffff' },
+      ];
+      sprinkles.forEach(sp => {
+        ctx.beginPath();
+        ctx.arc(sp.x * rad, sp.y * rad, rad * 0.15, 0, Math.PI * 2);
+        ctx.fillStyle = sp.c;
+        ctx.fill();
+      });
+    }
+
+    // =========================================================================
+    // 12. POINTER / TOUCH INPUT HANDLING (Click or Swipe to Swap)
+    // =========================================================================
+    function getGridCellFromEvent(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const x = clientX - rect.left - boardOffsetX;
+      const y = clientY - rect.top - boardOffsetY;
+      const c = Math.floor(x / cellSize);
+      const r = Math.floor(y / cellSize);
+      return { r, c, rawX: x, rawY: y };
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      sound.init();
+      state.idleTimer = 0;
+      if (state.busy || state.gameOver) return;
+
+      const { r, c, rawX, rawY } = getGridCellFromEvent(e);
+      if (!isPlayable(r, c) || !state.grid[r][c]) return;
+
+      state.dragStart = { r, c, x: rawX, y: rawY };
+
+      if (state.selected) {
+        const dr = Math.abs(state.selected.r - r);
+        const dc = Math.abs(state.selected.c - c);
+        if (dr + dc === 1) {
+          const prev = state.selected;
+          state.dragStart = null;
+          attemptSwap(prev.r, prev.c, r, c);
+          return;
+        }
+      }
+
+      state.selected = { r, c };
+      sound.playSelect();
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      if (!state.dragStart || state.busy || state.gameOver) return;
+      const { rawX, rawY } = getGridCellFromEvent(e);
+      const dx = rawX - state.dragStart.x;
+      const dy = rawY - state.dragStart.y;
+      const threshold = cellSize * 0.34;
+
+      if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
+        const { r, c } = state.dragStart;
+        state.dragStart = null;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          attemptSwap(r, c, r, c + (dx > 0 ? 1 : -1));
+        } else {
+          attemptSwap(r, c, r + (dy > 0 ? 1 : -1), c);
+        }
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      state.dragStart = null;
+    });
+
+    // =========================================================================
+    // 13. UI BUTTON HOOKS & MAIN ANIMATION LOOP
+    // =========================================================================
+    document.getElementById('btnHint').addEventListener('click', () => {
+      sound.init();
+      if (state.busy || state.gameOver) return;
+      state.hintPair = findValidMove();
+      sound.playSelect();
+    });
+
+    document.getElementById('btnShuffle').addEventListener('click', () => {
+      sound.init();
+      if (state.busy || state.gameOver) return;
+      state.hintPair = null;
+      shuffleBoard(false);
+    });
+
+    document.getElementById('btnMute').addEventListener('click', () => {
+      const muted = sound.toggleMute();
+      document.getElementById('iconSoundOn').classList.toggle('hidden', muted);
+      document.getElementById('iconSoundOff').classList.toggle('hidden', !muted);
+    });
+
+    document.getElementById('btnRestart').addEventListener('click', () => {
+      sound.init();
+      initLevel(state.level);
+    });
+
+    let lastFrame = performance.now();
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastFrame) / 1000);
+      lastFrame = now;
+      render(dt);
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = () => {
+      resizeCanvas();
+      initLevel(1);
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
